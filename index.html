@@ -1,0 +1,393 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  CheckCircle2, 
+  TrendingUp, 
+  Users, 
+  Zap, 
+  DollarSign,
+  HelpCircle,
+  ChevronRight
+} from 'lucide-react';
+
+// --- STABLE AUDIO ENGINE ---
+class AudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.isMuted = false;
+  }
+
+  init() {
+    try {
+      if (!this.ctx && typeof window !== 'undefined') {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    } catch (e) {
+      // Audio fail silent
+    }
+  }
+
+  playTone(freq, type, duration, vol) {
+    if (!this.ctx || this.isMuted || this.ctx.state !== 'running') return;
+    try {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+      gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start();
+      osc.stop(this.ctx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  playGreenButton() {
+    this.init();
+    this.playTone(300, 'sine', 0.15, 0.1);
+  }
+
+  playCashRegister() {
+    this.init();
+    this.playTone(1200, 'sine', 0.1, 0.1);
+    setTimeout(() => this.playTone(2000, 'sine', 0.3, 0.1), 80);
+  }
+
+  playTick() {
+    this.init();
+    this.playTone(800, 'sine', 0.03, 0.02);
+  }
+}
+
+const sfx = new AudioEngine();
+
+// --- REUSABLE COMPONENTS ---
+
+const Section = ({ children, className = "", id }) => (
+  <section id={id} className={`max-w-7xl mx-auto px-6 py-12 md:py-24 ${className}`}>
+    {children}
+  </section>
+);
+
+const GlassBox = ({ children, className = "", onClick }) => (
+  <div 
+    onClick={onClick}
+    className={`bg-[#0f0f0f] border border-white/10 rounded-2xl p-6 md:p-10 transition-all duration-300 shadow-xl ${className}`}
+  >
+    {children}
+  </div>
+);
+
+// --- MAIN APP ---
+
+export default function App() {
+  const [entered, setEntered] = useState(false);
+  const [fans, setFans] = useState(500);
+  const [expandedTitan, setExpandedTitan] = useState(null);
+  const [whaleMode, setWhaleMode] = useState(false);
+  const [claimState, setClaimState] = useState('idle'); 
+
+  const monthlyEarnings = Math.floor(fans * (whaleMode ? 22.5 : 15.5)); 
+
+  const handleEnter = () => {
+    sfx.playGreenButton();
+    setEntered(true);
+    window.scrollTo(0, 0);
+  };
+
+  const handleSliderChange = (e) => {
+    setFans(Number(e.target.value));
+    sfx.playTick();
+  };
+
+  const handleWhaleToggle = (e) => {
+    e.stopPropagation();
+    setWhaleMode(!whaleMode);
+    sfx.playGreenButton();
+  };
+
+  const handleCashClaim = () => {
+    if (claimState !== 'idle') return;
+    sfx.playCashRegister();
+    setClaimState('active');
+    setTimeout(() => setClaimState('action'), 1200);
+    setTimeout(() => setClaimState('idle'), 4500);
+  };
+
+  const toggleTitan = (id) => {
+    sfx.playGreenButton();
+    setExpandedTitan(expandedTitan === id ? null : id);
+  };
+
+  if (!entered) {
+    return (
+      <div className="min-h-screen bg-black flex flex-col items-center justify-center p-6 text-center">
+        <div className="max-w-xl animate-in fade-in zoom-in duration-700">
+          <div className="text-8xl mb-8 drop-shadow-2xl">👋</div>
+          <h1 className="text-white text-5xl md:text-6xl font-black mb-6 tracking-tight uppercase">Hi, I'm Max!</h1>
+          <p className="text-white text-xl md:text-2xl font-black mb-10 leading-relaxed uppercase">
+            I hope you're having a great day. I've designed this community to help you build a real digital business with zero stress.
+          </p>
+          <button 
+            onClick={handleEnter}
+            className="w-full md:w-80 bg-emerald-500 text-black font-black text-2xl py-6 rounded-2xl hover:bg-emerald-400 transition-all shadow-[0_0_40px_-10px_rgba(16,185,129,0.6)] active:scale-95 uppercase tracking-wider mx-auto"
+          >
+            Show Me The Blueprint
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-black text-gray-200 selection:bg-emerald-500 selection:text-black font-sans overflow-x-hidden">
+      
+      {/* NAVBAR */}
+      <nav className="sticky top-0 z-50 bg-black/80 backdrop-blur-md border-b border-white/5">
+        <div className="max-w-7xl mx-auto px-6 h-20 md:h-24 flex items-center justify-between">
+          <div className="text-2xl md:text-3xl font-black text-white tracking-tighter">
+            NEXT<span className="text-emerald-500 underline decoration-4 underline-offset-8">ZENY</span>
+          </div>
+          <a 
+            href="https://maxkael.gumroad.com/l/TheAiaudit" 
+            target="_blank" 
+            rel="noopener noreferrer"
+            onClick={() => sfx.playGreenButton()}
+            className="bg-emerald-500 text-black font-black px-6 md:px-8 py-2.5 md:py-3 rounded-xl hover:bg-emerald-400 transition-all uppercase text-sm shadow-lg active:scale-95"
+          >
+            Join Now
+          </a>
+        </div>
+      </nav>
+
+      {/* CALCULATOR SECTION */}
+      <Section className="text-center pt-8">
+        <div className="max-w-4xl mx-auto">
+          <h1 className="text-5xl md:text-8xl font-black text-white mb-10 uppercase leading-none tracking-tighter">
+            Are You <span className="text-emerald-500">Ready?</span>
+          </h1>
+          
+          <GlassBox className="bg-gradient-to-b from-[#0a0a0a] to-[#050505] border-emerald-500/20 py-12 md:py-20 overflow-hidden">
+            <div className="max-w-2xl mx-auto space-y-12">
+              <div className="w-full px-4 overflow-hidden">
+                <p className="text-gray-500 text-xs md:text-sm font-black uppercase tracking-[0.3em] mb-4 md:mb-6">Projected Monthly Revenue</p>
+                {/* FIXED: Using clamp and responsive sizing to prevent number overflow */}
+                <div className="font-black text-white font-mono tracking-tighter drop-shadow-[0_0_20px_rgba(16,185,129,0.2)]"
+                     style={{ fontSize: 'clamp(3rem, 15vw, 8rem)', lineHeight: '1' }}>
+                  ${monthlyEarnings.toLocaleString()}
+                </div>
+              </div>
+              
+              <div className="px-4">
+                <input 
+                  type="range" 
+                  min="100" 
+                  max="5000" 
+                  step="100" 
+                  value={fans}
+                  onChange={handleSliderChange}
+                  className="w-full h-4 bg-gray-800 rounded-full appearance-none cursor-pointer accent-emerald-500"
+                />
+                <div className="flex justify-between text-[10px] md:text-xs text-gray-500 font-black uppercase mt-6 tracking-[0.2em]">
+                  <span>Beginner</span>
+                  <span className="hidden md:inline">Professional</span>
+                  <span>God Mode</span>
+                </div>
+              </div>
+
+              {/* Whale Toggle */}
+              <div 
+                onClick={handleWhaleToggle}
+                className={`flex items-center justify-between p-5 md:p-6 rounded-2xl border transition-all duration-500 group cursor-pointer ${whaleMode ? 'bg-emerald-500/10 border-emerald-500 shadow-[inset_0_0_20px_rgba(16,185,129,0.1)]' : 'bg-white/5 border-white/10 hover:border-white/20'}`}
+              >
+                 <div className="flex items-center gap-4 md:gap-5 text-left">
+                   <div className={`p-3 md:p-4 rounded-xl transition-all ${whaleMode ? 'bg-emerald-500 text-black' : 'bg-gray-800 text-gray-400 group-hover:bg-gray-700'}`}>
+                     <Zap size={24} className={whaleMode ? 'fill-current' : ''} />
+                   </div>
+                   <div>
+                     <p className={`font-black text-base md:text-lg uppercase leading-none ${whaleMode ? 'text-white' : 'text-gray-400'}`}>Activate VIP Tip-Bot</p>
+                     <p className="text-[10px] md:text-sm text-gray-500 mt-1">Enable high-ticket fan monetization</p>
+                   </div>
+                 </div>
+                 <div className={`w-14 md:w-16 h-7 md:h-8 rounded-full p-1.5 transition-colors duration-300 ${whaleMode ? 'bg-emerald-500' : 'bg-gray-700'}`}>
+                    <div className={`w-4 md:w-5 h-4 md:h-5 bg-white rounded-full shadow-md transition-transform duration-300 ${whaleMode ? 'translate-x-7 md:translate-x-8' : 'translate-x-0'}`}></div>
+                 </div>
+              </div>
+
+              <button 
+                onClick={handleCashClaim}
+                disabled={claimState !== 'idle'}
+                className={`w-full font-black text-xl md:text-2xl py-5 md:py-7 rounded-2xl transition-all duration-300 active:scale-95 shadow-2xl flex items-center justify-center gap-4 uppercase tracking-tighter ${
+                  claimState === 'idle' ? 'bg-emerald-500 text-black hover:bg-emerald-400 shadow-emerald-500/20' :
+                  claimState === 'active' ? 'bg-white text-black animate-pulse' :
+                  'bg-red-600 text-white'
+                }`}
+              >
+                {claimState === 'idle' && <><DollarSign size={28} strokeWidth={3}/> CLAIM THIS INCOME</>}
+                {claimState === 'active' && <><CheckCircle2 size={28}/> PROCESSING WALLET...</>}
+                {claimState === 'action' && "ONLY IF YOU TAKE ACTION!"}
+              </button>
+            </div>
+          </GlassBox>
+
+          <p className="mt-10 text-emerald-400 font-black text-base md:text-lg uppercase tracking-wide">
+            You can be the next success story. Start building today.
+          </p>
+        </div>
+      </Section>
+
+      {/* CORE INFO BOXES - DESKTOP GRID */}
+      <Section className="grid md:grid-cols-2 gap-8 md:gap-12">
+        <GlassBox className="flex flex-col h-full border-white/5 hover:border-emerald-500/20">
+          <div className="bg-emerald-500/10 w-14 md:w-16 h-14 md:h-16 rounded-2xl flex items-center justify-center mb-8 border border-emerald-500/20">
+            <Users className="text-emerald-500" size={32} />
+          </div>
+          <h3 className="text-2xl md:text-3xl font-black text-white mb-6 uppercase tracking-tight">What is an AI Influencer?</h3>
+          <p className="text-gray-400 text-lg md:text-xl leading-relaxed flex-grow">
+            A digital character created with AI that operates as a real person. They work 24/7 without burnout, and you keep 100% of the revenue. It's the ultimate scalable asset for 2026.
+          </p>
+        </GlassBox>
+
+        <GlassBox className="flex flex-col h-full border-white/5 hover:border-emerald-500/20">
+          <div className="bg-emerald-500/10 w-14 md:w-16 h-14 md:h-16 rounded-2xl flex items-center justify-center mb-8 border border-emerald-500/20">
+            <TrendingUp className="text-emerald-500" size={32} />
+          </div>
+          <h3 className="text-2xl md:text-3xl font-black text-white mb-6 uppercase tracking-tight">How do I earn?</h3>
+          <p className="text-gray-400 text-lg md:text-xl leading-relaxed flex-grow">
+            Income comes from subscriptions, brand deals, and private fan interactions. We teach you the exact "Architecture" to automate the chatting so the cash flow is passive.
+          </p>
+        </GlassBox>
+      </Section>
+
+      {/* REAL WORLD RESULTS - FIXED TRANSITION AND HOVER */}
+      <Section>
+        <div className="text-center mb-16">
+          <h2 className="text-4xl md:text-6xl font-black text-white uppercase tracking-tighter">Real World Results</h2>
+          <p className="text-gray-500 mt-4 text-lg md:text-xl font-black uppercase tracking-widest">Characters currently generating millions.</p>
+        </div>
+        
+        <div className="grid gap-6 max-w-4xl mx-auto">
+          {[
+            { id: 1, name: "Aitana Lopez", sub: "Fitness Icon", cash: "$11,000 / Month", bio: "The world's most famous Spanish virtual model. She models for global brands and engages with fans daily, proving that digital characters can replace traditional models completely." },
+            { id: 2, name: "Lil Miquela", sub: "Fashion Pioneer", cash: "$10 Million+ Total", bio: "A global superstar who has partnered with Prada and Samsung. She is a multi-million dollar asset controlled by a small team, scaling infinitely across platforms." },
+            { id: 3, name: "Rozy", sub: "Virtual Traveler", cash: "$1.5 Million+ Year", bio: "South Korea's first virtual celebrity. She stars in high-budget TV commercials and travel campaigns without ever needing a flight or hotel room." }
+          ].map((titan) => (
+            <div 
+              key={titan.id}
+              onClick={() => toggleTitan(titan.id)}
+              className={`group bg-[#0f0f0f] border rounded-3xl p-6 md:p-10 cursor-pointer transition-all duration-500 ${expandedTitan === titan.id ? 'border-emerald-500 shadow-[0_0_30px_rgba(16,185,129,0.1)]' : 'border-white/10 hover:border-white/30'}`}
+            >
+              <div className="flex justify-between items-center">
+                <div>
+                  <h3 className="text-2xl md:text-3xl font-black text-white group-hover:text-emerald-400 transition-colors uppercase">{titan.name}</h3>
+                  <div className="flex flex-wrap gap-3 md:gap-4 items-center mt-2">
+                    <span className="text-gray-500 text-[10px] md:text-xs font-black uppercase tracking-widest">{titan.sub}</span>
+                    <span className="hidden md:block w-1 h-1 bg-gray-700 rounded-full"></span>
+                    <span className="text-emerald-500 text-[10px] md:text-xs font-black uppercase tracking-widest">{titan.cash}</span>
+                  </div>
+                </div>
+                <div className={`transition-all duration-500 p-2 md:p-3 rounded-2xl ${expandedTitan === titan.id ? 'bg-emerald-500 text-black rotate-90' : 'bg-white/5 text-gray-500'}`}>
+                  <ChevronRight size={24} strokeWidth={3} />
+                </div>
+              </div>
+              
+              <div className={`grid transition-all duration-500 ease-in-out ${expandedTitan === titan.id ? 'grid-rows-[1fr] mt-8 opacity-100' : 'grid-rows-[0fr] opacity-0 overflow-hidden'}`}>
+                <div className="overflow-hidden">
+                  <div className="pt-6 border-t border-white/10 text-gray-400 text-lg md:text-xl leading-relaxed">
+                    {titan.bio}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {/* THE OFFER - RESPONSIVE STACK */}
+      <Section id="products">
+        <div className="bg-[#0a0a0a] border-2 border-emerald-500/40 rounded-[2.5rem] md:rounded-[4rem] p-8 md:p-20 relative overflow-hidden shadow-2xl">
+          <div className="absolute -top-24 -right-24 w-96 h-96 bg-emerald-500/5 blur-[120px] rounded-full"></div>
+          
+          <div className="relative z-10 flex flex-col lg:flex-row gap-16 items-center">
+            <div className="flex-1 text-center lg:text-left">
+              <div className="inline-block bg-emerald-500 text-black font-black text-[10px] px-5 py-2 rounded-full uppercase tracking-[0.3em] mb-8">
+                Instant Access Protocol
+              </div>
+              <h2 className="text-5xl md:text-7xl font-black text-white mb-10 uppercase leading-none tracking-tighter">
+                What You'll <span className="text-emerald-500 underline">Unlock</span>
+              </h2>
+
+              <div className="space-y-10 mb-12">
+                {[
+                  { t: "1. The Masterclass PDF", d: "The complete roadmap from zero to $10,000/month in profit." },
+                  { t: "2. The 7-Day Action Plan", d: "A day-by-day checklist. Stop thinking, start doing." },
+                  { t: "3. The Architecture PDF", d: "The high-level tech strategy for scaling multiple characters." }
+                ].map((item, idx) => (
+                  <div key={idx} className="flex items-start gap-6 group">
+                    <div className="bg-emerald-500/10 p-4 rounded-2xl border border-emerald-500/20 group-hover:bg-emerald-500 group-hover:text-black transition-all">
+                      <CheckCircle2 size={28} />
+                    </div>
+                    <div className="text-left">
+                      <h4 className="text-xl md:text-2xl font-black text-white uppercase tracking-tight">{item.t}</h4>
+                      <p className="text-gray-500 text-base md:text-lg mt-2 leading-relaxed">{item.d}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="w-full lg:w-[450px] bg-[#0f0f0f] border-2 border-white/5 rounded-[2.5rem] p-10 flex flex-col items-center text-center shadow-2xl relative">
+              <div className="absolute -top-8 bg-white text-black px-8 py-3 rounded-2xl font-black text-lg shadow-2xl">
+                ONE-TIME OFFER
+              </div>
+              
+              <div className="mt-8 mb-10">
+                <p className="text-gray-600 line-through font-black text-2xl mb-2 tracking-widest">$147.00</p>
+                <div className="flex items-baseline gap-2 justify-center">
+                  <span className="text-emerald-500 font-black text-8xl md:text-9xl tracking-tighter leading-none">$27</span>
+                  <span className="text-gray-500 font-black text-xl">USD</span>
+                </div>
+              </div>
+
+              <div className="w-full space-y-5 mb-10">
+                <div className="flex justify-between font-black py-3 border-b border-white/5">
+                  <span className="text-gray-500 uppercase tracking-widest text-[10px]">Access Type</span>
+                  <span className="text-white text-sm">LIFETIME</span>
+                </div>
+                <div className="flex justify-between font-black py-3 border-b border-white/5">
+                  <span className="text-gray-500 uppercase tracking-widest text-[10px]">Updates</span>
+                  <span className="text-white text-sm">FREE</span>
+                </div>
+              </div>
+
+              <a 
+                href="https://maxkael.gumroad.com/l/TheAiaudit" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                onClick={() => sfx.playGreenButton()}
+                className="w-full bg-emerald-500 text-black font-black py-6 md:py-8 rounded-2xl hover:bg-emerald-400 transition-all uppercase tracking-widest shadow-[0_20px_40px_-10px_rgba(16,185,129,0.5)] active:scale-95 text-xl md:text-2xl"
+              >
+                Get Access Now
+              </a>
+            </div>
+          </div>
+        </div>
+      </Section>
+
+      {/* FAQ SECTION */}
+      <Section className="border-t border-white/5">
+        <h2 className="text-4xl md:text-6xl font-black text-white text-center mb-16 uppercase tracking-tighter">Common Questions</h2>
+        <div className="grid md:grid-cols-2 gap-6 max-w-6xl mx-auto">
+          {[
+            { q: "Do I need to show my face?", a: "Never. The AI character is the star; you are the silent owner behind the curtain." },
+            { q: "Is this for beginners?", a: "Yes. We take you from zero knowledge to a fully functioning business model." },
+            { q: "What is the tech stack?", a: "We use standard AI image generation and social platforms. No coding is required." },
+            { q: "How long to see results?", a: "Most dedicated students see their first income within 14-30 days of consistent work." },
+            { q: "Is this worldwide?", a: "Yes. You can run this business from anywhere in the world with an internet connection." }
+          ].map((faq, i) => (
+            <GlassBox key={i} className="hover:border-emerald-500/20 border-white/5 bg-[#0a0a0a]">
+               <h4 className="font-black text-white mb-4 flex items-center gap-4 uppercase text-lg tracking-tight">
+ 
